@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SceneHarness: A Reflective MLLM Harness for 3D Indoor Scene Editing</title>
+  <meta name="description" content="SceneHarness formulates 3D indoor scene editing as checkpointed exploration with failure replay, achieving strong performance on E2A-Bench and a new multi-room editing benchmark." />
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    :root {
+      --text: #0f172a;
+      --muted-text: #475569;
+      --bg: #fcfcfd;
+      --surface: #ffffff;
+      --surface-soft: linear-gradient(120deg, #e8f4f1 0%, #f0f4fa 55%, #faf3ea 100%);
+      --surface-strong: linear-gradient(135deg, #d8ece8 0%, #e5edf7 50%, #f7eee3 100%);
+      --border: #d9e2ec;
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --accent-purple: #6366f1;
+      --shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+      --shadow-soft: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --radius: 20px;
+      --nav-height: 72px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(15, 118, 110, 0.08), transparent 28%),
+        radial-gradient(circle at top right, rgba(99, 102, 241, 0.06), transparent 24%),
+        var(--bg);
+      line-height: 1.7;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    img { display: block; max-width: 100%; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(16px);
+      background: rgba(252, 252, 253, 0.88);
+      border-bottom: 1px solid rgba(217, 226, 236, 0.9);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      min-height: var(--nav-height);
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .nav-links a {
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted-text);
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .nav-links a:hover {
+      background: rgba(15, 118, 110, 0.1);
+      color: var(--accent-dark);
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 32px 16px 96px;
+    }
+
+    .hero-card,
+    .abstract-box,
+    .info-box,
+    .figure-box,
+    .footer-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .hero-card {
+      padding: 60px 32px 52px;
+      background: var(--surface-strong);
+      box-shadow: var(--shadow);
+    }
+
+    .hero { text-align: center; }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(32px, 4.6vw, 56px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.04em;
+    }
+
+    .abstract-box,
+    .info-box,
+    .figure-box,
+    .footer-box {
+      margin-top: 24px;
+      padding: 28px 30px;
+    }
+
+    .abstract-box,
+    .info-box {
+      background: var(--surface-soft);
+    }
+
+    .abstract-box p {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.75;
+    }
+
+    .figure-box {
+      padding: 20px;
+    }
+
+    .figure-box img {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid rgba(217, 226, 236, 0.8);
+    }
+
+    .figure-caption {
+      margin-top: 14px;
+      text-align: center;
+      color: var(--muted-text);
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .section-title {
+      margin: 64px 0 18px;
+      font-size: clamp(28px, 3vw, 34px);
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      scroll-margin-top: calc(var(--nav-height) + 20px);
+    }
+
+    .subsection-title {
+      margin: 40px 0 14px;
+      font-size: clamp(22px, 2.4vw, 26px);
+      font-weight: 800;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      scroll-margin-top: calc(var(--nav-height) + 20px);
+    }
+
+    .section-kicker {
+      margin: 0 0 10px;
+      color: var(--accent-dark);
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .lead {
+      font-size: 18px;
+      color: var(--muted-text);
+      line-height: 1.7;
+      max-width: 820px;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .feature-card h3 {
+      margin: 0 0 10px;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--accent-dark);
+    }
+
+    .feature-card p {
+      margin: 0;
+      font-size: 15px;
+      color: var(--muted-text);
+      line-height: 1.6;
+    }
+
+    .highlight-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .highlight-card {
+      text-align: center;
+      padding: 24px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .highlight-number {
+      font-size: 36px;
+      font-weight: 800;
+      color: var(--accent-dark);
+      line-height: 1;
+    }
+
+    .highlight-label {
+      margin-top: 8px;
+      font-size: 14px;
+      color: var(--muted-text);
+      font-weight: 600;
+    }
+
+    .carousel {
+      position: relative;
+      margin-top: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 56px;
+      box-shadow: var(--shadow-soft);
+      overflow: hidden;
+      outline: none;
+    }
+
+    .carousel:focus-visible {
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.2), var(--shadow-soft);
+    }
+
+    .carousel-track {
+      display: flex;
+      transition: transform 0.4s ease;
+    }
+
+    .carousel-slide {
+      min-width: 100%;
+      box-sizing: border-box;
+      padding: 0 8px;
+    }
+
+    .carousel-slide img {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid rgba(217, 226, 236, 0.8);
+    }
+
+    .carousel-caption {
+      margin-top: 14px;
+      text-align: center;
+      color: var(--muted-text);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .carousel-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border: none;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-soft);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-dark);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+      z-index: 2;
+    }
+
+    .carousel-btn:hover {
+      background: rgba(15, 118, 110, 0.08);
+      box-shadow: var(--shadow);
+    }
+
+    .carousel-btn.prev { left: 14px; }
+    .carousel-btn.next { right: 14px; }
+
+    .carousel-dots {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .carousel-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: none;
+      background: #cbd5e1;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .carousel-dot.active {
+      background: var(--accent-dark);
+    }
+
+    .formula-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 26px;
+      margin-top: 18px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .formula-block h4 {
+      margin: 0 0 14px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent-dark);
+    }
+
+    .formula-block p {
+      margin: 0 0 12px;
+      font-size: 15px;
+      color: var(--muted-text);
+      line-height: 1.6;
+    }
+
+    .formula-block p:last-child {
+      margin-bottom: 0;
+    }
+
+    .formula-block .math {
+      overflow-x: auto;
+      padding: 8px 0;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 20px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow-soft);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 720px;
+    }
+
+    thead th {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: var(--text);
+      padding: 10px 8px;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 8px;
+      text-align: center;
+      border-bottom: 1px solid #eef2f6;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    td:first-child, th:first-child {
+      text-align: left;
+      font-weight: 600;
+      position: sticky;
+      left: 0;
+      background: inherit;
+      z-index: 1;
+    }
+
+    tbody tr:hover td {
+      background: #f8fafc;
+    }
+
+    .section-header th {
+      background: #e2e8f0;
+      text-align: center;
+      font-weight: 800;
+    }
+
+    .metric-header th {
+      background: #f1f5f9;
+      font-weight: 700;
+    }
+
+    .best { font-weight: 800; color: var(--accent-dark); }
+    .second { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+    .ours { background: rgba(15, 118, 110, 0.06); }
+
+    .footer-box {
+      text-align: center;
+      color: var(--muted-text);
+      font-size: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .topbar-inner { flex-direction: column; align-items: flex-start; gap: 10px; }
+      .nav-links { justify-content: flex-start; }
+      .hero-card { padding: 40px 20px 36px; }
+      .abstract-box, .info-box, .figure-box { padding: 20px; }
+      table { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">SceneHarness</div>
+      <nav class="nav-links">
+        <a href="#abstract">Abstract</a>
+        <a href="#method">Method</a>
+        <a href="#benchmark">Benchmark</a>
+        <a href="#results">Results</a>
+        <a href="#gallery">Gallery</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero-card" id="home">
+      <div class="hero">
+        <h1>SceneHarness: A Reflective MLLM Harness for 3D Indoor Scene Editing</h1>
+      </div>
+    </section>
+
+    <section class="abstract-box" id="abstract">
+      <p><strong>Abstract.</strong> As 3D indoor scenes become reusable digital environments, reliable iterative editing becomes increasingly important. Multimodal large language models (MLLMs) offer a flexible interface for open-vocabulary scene editing, but robust editing requires more than unconstrained model responses or isolated tool calls. In this paper, we propose <strong>SceneHarness</strong>, a reflective and extensible MLLM harness for 3D indoor scene editing. SceneHarness formulates editing as <em>checkpointed exploration</em> over executable scene states, tool-call trajectories, evaluator feedback, and recovery decisions. It further introduces <em>failure replay</em>, which analyzes failed edits and reuses the resulting reflection to guide subsequent exploration. To evaluate room-aware editing, we construct a multi-room benchmark with metrics for instruction fidelity, semantic consistency, physical plausibility, and room localization and preservation. Experiments on both single-room and multi-room benchmarks show that SceneHarness achieves the strongest average performance across editing operations. In particular, it substantially improves instruction fidelity, outperforming the strongest baselines by <strong>17.6 points</strong> on E2A-Bench and <strong>19.5 points</strong> in multi-room instruction fidelity.</p>
+    </section>
+
+    <section id="method">
+      <p class="section-kicker">Approach</p>
+      <h2 class="section-title">Checkpointed Exploration with Failure Replay</h2>
+      <p class="lead">SceneHarness treats 3D scene editing as a structured exploration process. At each step, the system saves the scene state, records the interaction history, evaluates the result, and decides whether to advance, backtrack, or replay a failed trajectory.</p>
+
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>Checkpointed States</h3>
+          <p>Every editing step is anchored to a checkpoint that stores the scene state, planner intent, executor record, and evaluator feedback.</p>
+        </div>
+        <div class="feature-card">
+          <h3>Tool-Grounded Execution</h3>
+          <p>The executor maps high-level plans into concrete tool calls for insertion, removal, translation, rotation, scaling, and stylization.</p>
+        </div>
+        <div class="feature-card">
+          <h3>Semantic &amp; Physical Evaluation</h3>
+          <p>An evaluator inspects each candidate scene for instruction fidelity, semantic consistency, and physical plausibility.</p>
+        </div>
+        <div class="feature-card">
+          <h3>Failure Replay</h3>
+          <p>When an edit fails, a reflector analyzes the trajectory, restores an appropriate checkpoint, and injects the failure analysis into later exploration.</p>
+        </div>
+      </div>
+
+      <div class="figure-box">
+        <img src="assets/images/pipeline.png" alt="SceneHarness pipeline" />
+        <p class="figure-caption"><strong>Figure 1.</strong> SceneHarness organizes 3D scene editing as checkpointed exploration. The planner and executor perform a tool-grounded edit, the evaluator checks semantic and physical validity, and failure replay reuses failed trajectories to guide recovery.</p>
+      </div>
+
+      <h3 class="subsection-title">Context Initialization</h3>
+      <div class="formula-block">
+        <p>Given an initial scene \(\mathcal{S}_0\) and a user instruction \(u\), SceneHarness initializes a root checkpoint \(\mathcal{C}_0=(\mathcal{S}_0,\mathcal{I}_0)\), where \(\mathcal{I}_0=\mathrm{InitContext}(\mathcal{S}_0,u)\) contains the user instruction, initial scene information, and initial observations. The checkpoint history and link set are initialized as \(\mathcal{H}=\{\mathcal{C}_0\}\) and \(\mathcal{L}=\emptyset\).</p>
+        <p>Each checkpoint stores a local interaction record. Given the current checkpoint \(\mathcal{C}_{\mathrm{cur}}\), the system retrieves its active path \(\Gamma(\mathcal{C}_{\mathrm{cur}})\) and constructs the accessible message history by concatenating the local records along this ordered path:</p>
+        \[
+        \Gamma(\mathcal{C}_{\mathrm{cur}}) = (\mathcal{C}_0,\mathcal{C}_{i_1},\ldots,\mathcal{C}_{\mathrm{cur}}),
+        \]
+        \[
+        \mathcal{M}(\mathcal{C}_{\mathrm{cur}}) = \mathcal{I}_0 \oplus \mathcal{I}_{i_1} \oplus \cdots \oplus \mathcal{I}_{\mathrm{cur}}.
+        \]
+        <p>Thus, the agents do not observe a global unstructured dialogue history. Instead, they receive a path-based context anchored at the current checkpoint.</p>
+      </div>
+
+      <h3 class="subsection-title">Forward Exploration</h3>
+      <div class="formula-block">
+        <p>Starting from the current checkpoint \(\mathcal{C}_{\mathrm{cur}}\) at step \(t\), SceneHarness constructs the editing context as \(\mathcal{D}_{\mathrm{cur}}=\mathcal{M}(\mathcal{C}_{\mathrm{cur}})\). The planner first proposes the next editing intent:</p>
+        \[
+        \mu_t^P = \mathrm{Planner}(\mathcal{D}_{\mathrm{cur}}) = (g_t,q_t),
+        \]
+        <p>where \(g_t\) denotes the high-level intent and \(q_t\) denotes the planner's auxiliary reasoning record. The planner does not directly modify the scene; it specifies what should be achieved next.</p>
+        <p>The executor then selects one tool-grounded action based on the current context, the planner message, and the available tool set \(\mathcal{U}=\mathcal{U}_{\mathrm{info}}\cup\mathcal{U}_{\mathrm{edit}}\):</p>
+        \[
+        \tau_t = \mathrm{Executor}(\mathcal{D}_{\mathrm{cur}},\mu_t^P,\mathcal{U}),
+        \]
+        <p>If \(\tau_t=\mathrm{finish}\), the harness terminates and returns the scene stored in the current checkpoint. Otherwise, SceneHarness executes the selected tool on the current scene:</p>
+        \[
+        (\mathcal{S}_t,m_t^X) = \mathrm{ExecuteTool}(\mathcal{S}_{\mathrm{cur}},\tau_t).
+        \]
+        <p>Here, \(\mathcal{S}_t\) is the resulting scene state and \(m_t^X\) is the tool-return message. For information-gathering tools, the scene remains unchanged; for scene-editing tools, \(m_t^X\) records concrete execution results such as updated object poses, scales, or generated asset information.</p>
+      </div>
+
+      <h3 class="subsection-title">Edit Evaluation</h3>
+      <div class="formula-block">
+        <p>For a scene-editing tool, the tool call produces a candidate edited scene \(\mathcal{S}_t\). SceneHarness invokes the evaluator to inspect the result and return structured feedback:</p>
+        \[
+        \mu_t^E = \mathrm{Evaluator}(\mathcal{S}_t,\mu_t^X,\mathcal{D}_{\mathrm{cur}}) = (s_t,o_t,r_t,p_t),
+        \]
+        <p>where \(s_t\in\{\mathrm{success},\mathrm{failure}\}\) indicates whether the edit is accepted, \(o_t\) denotes observation images or rendered views, \(r_t\) describes the observed layout, and \(p_t\) records physical violations such as collisions, floating objects, or boundary violations.</p>
+        <p>SceneHarness then stores the planner message, executor record, and evaluator feedback as the local interaction record, and constructs the corresponding checkpoint:</p>
+        \[
+        \mathcal{I}_t=(\mu_t^P,\mu_t^X,\mu_t^E), \qquad \mathcal{C}_t=(\mathcal{S}_t,\mathcal{I}_t).
+        \]
+        <p>If the evaluator returns \(s_t=\mathrm{success}\), SceneHarness advances the current checkpoint to \(\mathcal{C}_t\). If \(s_t=\mathrm{failure}\), the failed checkpoint is preserved as replayable evidence, but the system does not directly accept it as the next editing state.</p>
+      </div>
+
+      <h3 class="subsection-title">Failure Replay</h3>
+      <div class="formula-block">
+        <p>When the evaluator returns \(s_t=\mathrm{failure}\), SceneHarness performs failure replay to analyze the failed edit and determine where exploration should resume. The reflector takes the failed trajectory and evaluator feedback as input:</p>
+        \[
+        \mu_t^R = \mathrm{Reflector}(\mathcal{L},\mathcal{P}_t,\mu_t^E) = (\rho_t^R,\mathcal{C}^{\star}),
+        \]
+        <p>where \(\rho_t^R\) summarizes the likely failure cause and provides guidance for subsequent exploration, and \(\mathcal{C}^{\star}\in\Gamma(\mathcal{C}_t)\) denotes the checkpoint from which editing should resume. The selected checkpoint may be the parent of the failed checkpoint or an earlier checkpoint on the active path.</p>
+        <p>For the selected checkpoint \(\mathcal{C}^{\star}=(\mathcal{S}^{\star},\mathcal{I}^{\star})\), SceneHarness appends the reflection to its local interaction record:</p>
+        \[
+        \tilde{\mathcal{I}}^{\star}=\mathcal{I}^{\star}\oplus\rho_t^R, \qquad \tilde{\mathcal{C}}^{\star}=(\mathcal{S}^{\star},\tilde{\mathcal{I}}^{\star}).
+        \]
+        <p>Subsequent agents then build their context from this updated checkpoint, so the failure reflection becomes part of the future editing context. This allows SceneHarness to reuse failed editing processes as guidance for later exploration, rather than treating failures merely as rejected states.</p>
+      </div>
+    </section>
+
+    <section id="benchmark">
+      <p class="section-kicker">Evaluation</p>
+      <h2 class="section-title">Multi-Room Editing Benchmark</h2>
+      <p class="lead">We construct a multi-room 3D scene editing benchmark with five representative multi-room environments. The benchmark requires systems to identify target rooms, coordinate edits across spaces, and preserve unrelated regions.</p>
+
+      <div class="carousel" id="sceneCarousel" tabindex="0">
+        <button class="carousel-btn prev" aria-label="Previous scene">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="carousel-track">
+          <div class="carousel-slide">
+            <img src="assets/images/scene099.png" alt="Apartment Suite" />
+            <p class="carousel-caption">Apartment Suite</p>
+          </div>
+          <div class="carousel-slide">
+            <img src="assets/images/scene199.png" alt="Dental Office" />
+            <p class="carousel-caption">Dental Office</p>
+          </div>
+          <div class="carousel-slide">
+            <img src="assets/images/scene200.png" alt="Art Gallery" />
+            <p class="carousel-caption">Art Gallery</p>
+          </div>
+          <div class="carousel-slide">
+            <img src="assets/images/scene203.png" alt="Fitness Studio" />
+            <p class="carousel-caption">Fitness Studio</p>
+          </div>
+          <div class="carousel-slide">
+            <img src="assets/images/scene207.png" alt="Office Building" />
+            <p class="carousel-caption">Office Building</p>
+          </div>
+        </div>
+        <button class="carousel-btn next" aria-label="Next scene">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <div class="carousel-dots">
+          <button class="carousel-dot active" data-index="0" aria-label="Go to slide 1"></button>
+          <button class="carousel-dot" data-index="1" aria-label="Go to slide 2"></button>
+          <button class="carousel-dot" data-index="2" aria-label="Go to slide 3"></button>
+          <button class="carousel-dot" data-index="3" aria-label="Go to slide 4"></button>
+          <button class="carousel-dot" data-index="4" aria-label="Go to slide 5"></button>
+        </div>
+      </div>
+
+      <h3 class="subsection-title">Metrics</h3>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>M-IF: Multi-room Instruction Fidelity</h3>
+          <p>Measures whether all room-level and cross-room editing requirements are satisfied.</p>
+        </div>
+        <div class="feature-card">
+          <h3>M-SC: Multi-room Semantic Consistency</h3>
+          <p>Evaluates whether the edited multi-room scene remains semantically coherent.</p>
+        </div>
+        <div class="feature-card">
+          <h3>M-PP: Multi-room Physical Plausibility</h3>
+          <p>Assesses physical validity across rooms, including wall penetration, boundary violations, door blocking, and corridor accessibility.</p>
+        </div>
+        <div class="feature-card">
+          <h3>RLP: Room Localization &amp; Preservation</h3>
+          <p>Evaluates whether edits are applied to the intended rooms while preserving unrelated rooms.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="results">
+      <p class="section-kicker">Experiments</p>
+      <h2 class="section-title">Strong Performance on Single-Room and Multi-Room Editing</h2>
+      <p class="lead">SceneHarness is compared against state-of-the-art baselines on E2A-Bench and our multi-room benchmark.</p>
+
+      <div class="highlight-row">
+        <div class="highlight-card">
+          <div class="highlight-number">+17.6</div>
+          <div class="highlight-label">E2A-Bench IF gain</div>
+        </div>
+        <div class="highlight-card">
+          <div class="highlight-number">+19.5</div>
+          <div class="highlight-label">Multi-room IF gain</div>
+        </div>
+      </div>
+
+      <h3 class="subsection-title">E2A-Bench Results</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr class="section-header">
+              <th></th>
+              <th colspan="3">ADD</th>
+              <th colspan="3">REMOVE</th>
+              <th colspan="3">TRANSLATE</th>
+              <th colspan="3">ROTATE</th>
+            </tr>
+            <tr class="metric-header">
+              <th>Methods</th>
+              <th>IF</th><th>SC</th><th>PP</th>
+              <th>IF</th><th>SC</th><th>PP</th>
+              <th>IF</th><th>SC</th><th>PP</th>
+              <th>IF</th><th>SC</th><th>PP</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>LayoutGPT-E</td><td>40.5</td><td>42.1</td><td>82.4</td><td>60.3</td><td>71.5</td><td>88.1</td><td>52.6</td><td>50.3</td><td>80.7</td><td>41.4</td><td>32.5</td><td>78.1</td></tr>
+            <tr><td>AnyHome</td><td>47.2</td><td>65.0</td><td>82.1</td><td>61.2</td><td>58.7</td><td>79.8</td><td>66.0</td><td>76.6</td><td>85.7</td><td>52.7</td><td>48.4</td><td>85.0</td></tr>
+            <tr><td>ArtiScene-E</td><td>39.9</td><td>50.0</td><td class="second">89.1</td><td class="second">80.1</td><td>78.4</td><td>94.0</td><td>50.2</td><td>58.0</td><td>86.1</td><td>39.9</td><td>28.0</td><td>90.8</td></tr>
+            <tr><td>VULCAN</td><td>-</td><td>-</td><td>-</td><td>54.7</td><td>79.7</td><td>93.1</td><td>69.0</td><td>86.8</td><td>80.7</td><td>28.6</td><td>70.9</td><td>80.9</td></tr>
+            <tr><td>Blender-MCP</td><td>77.2</td><td>80.1</td><td>64.7</td><td>62.1</td><td class="second">81.1</td><td>91.3</td><td>83.7</td><td>93.4</td><td>87.2</td><td class="second">73.0</td><td class="best">94.3</td><td>91.6</td></tr>
+            <tr><td>Edit-As-Act</td><td class="second">82.7</td><td class="second">90.2</td><td>88.3</td><td>73.9</td><td>80.1</td><td class="second">95.9</td><td class="best">97.1</td><td class="second">95.7</td><td class="second">89.6</td><td>53.1</td><td>86.3</td><td class="best">95.0</td></tr>
+            <tr class="ours"><td><strong>SceneHarness</strong></td><td class="best">89.4</td><td class="best">91.1</td><td class="best">89.5</td><td class="best">93.8</td><td class="best">94.1</td><td class="best">96.1</td><td class="second">92.6</td><td class="best">96.0</td><td class="best">91.2</td><td class="best">85.7</td><td class="second">93.1</td><td class="second">92.8</td></tr>
+            <tr class="section-header">
+              <td></td><td colspan="3">SCALE</td><td colspan="3">STYLIZE</td><td colspan="3">MIXED</td><td colspan="3">Average</td>
+            </tr>
+            <tr class="metric-header">
+              <th>Methods</th>
+              <th>IF</th><th>SC</th><th>PP</th>
+              <th>IF</th><th>SC</th><th>PP</th>
+              <th>IF</th><th>SC</th><th>PP</th>
+              <th>IF</th><th>SC</th><th>PP</th>
+            </tr>
+            <tr><td>LayoutGPT-E</td><td>58.1</td><td>59.2</td><td>81.5</td><td>35.3</td><td>58.7</td><td>77.2</td><td>27.8</td><td>27.5</td><td>64.6</td><td>42.3</td><td>48.8</td><td>78.6</td></tr>
+            <tr><td>AnyHome</td><td class="second">91.0</td><td>90.7</td><td>86.8</td><td class="second">53.4</td><td>54.8</td><td>92.1</td><td>31.9</td><td>29.4</td><td>80.2</td><td>57.6</td><td>60.5</td><td>84.5</td></tr>
+            <tr><td>ArtiScene-E</td><td>45.3</td><td>56.0</td><td>88.1</td><td>52.2</td><td>54.6</td><td class="second">93.6</td><td>30.3</td><td>33.3</td><td class="best">90.8</td><td>48.3</td><td>51.2</td><td>90.3</td></tr>
+            <tr><td>VULCAN</td><td>76.8</td><td>90.2</td><td>88.4</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>57.3</td><td>81.9</td><td>85.8</td></tr>
+            <tr><td>Blender-MCP</td><td>88.3</td><td>95.8</td><td class="second">90.6</td><td>53.1</td><td>89.2</td><td>92.2</td><td class="second">53.4</td><td class="second">81.2</td><td>84.0</td><td class="second">70.1</td><td class="second">87.9</td><td>85.9</td></tr>
+            <tr><td>Edit-As-Act</td><td>85.2</td><td class="second">96.1</td><td>87.3</td><td>50.6</td><td class="second">89.7</td><td class="best">97.7</td><td>41.1</td><td>68.1</td><td>87.4</td><td>69.1</td><td>86.6</td><td class="second">91.7</td></tr>
+            <tr class="ours"><td><strong>SceneHarness</strong></td><td class="best">92.4</td><td class="best">96.2</td><td class="best">92.8</td><td class="best">76.7</td><td class="best">91.3</td><td>93.3</td><td class="best">76.1</td><td class="best">86.0</td><td class="second">87.5</td><td class="best">86.7</td><td class="best">92.5</td><td class="best">91.9</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="figure-caption"><strong>Table 1.</strong> Performance by editing operation type on E2A-Bench. The best result in each metric column is shown in bold, and the second-best result is underlined. SceneHarness achieves the strongest average instruction fidelity (IF), semantic consistency (SC), and physical plausibility (PP).</p>
+
+      <h3 class="subsection-title">Multi-Room Results</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr class="section-header">
+              <th></th>
+              <th colspan="4">ADD</th>
+              <th colspan="4">REMOVE</th>
+              <th colspan="4">TRANSLATE</th>
+              <th colspan="4">ROTATE</th>
+            </tr>
+            <tr class="metric-header">
+              <th>Methods</th>
+              <th>M-IF</th><th>M-SC</th><th>M-PP</th><th>RLP</th>
+              <th>M-IF</th><th>M-SC</th><th>M-PP</th><th>RLP</th>
+              <th>M-IF</th><th>M-SC</th><th>M-PP</th><th>RLP</th>
+              <th>M-IF</th><th>M-SC</th><th>M-PP</th><th>RLP</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Blender-MCP</td><td>74.8</td><td>91.0</td><td>84.6</td><td>88.6</td><td>86.6</td><td>96.2</td><td class="best">94.2</td><td>95.8</td><td>77.0</td><td>93.6</td><td>83.4</td><td>91.8</td><td>7.6</td><td class="best">97.6</td><td class="best">91.6</td><td>93.2</td></tr>
+            <tr><td>Edit-As-Act</td><td>79.6</td><td>88.8</td><td>74.4</td><td class="second">94.4</td><td>87.0</td><td class="best">96.6</td><td>94.0</td><td class="best">96.0</td><td>50.0</td><td>84.0</td><td>71.0</td><td>53.0</td><td>65.6</td><td>93.8</td><td>83.2</td><td class="best">93.4</td></tr>
+            <tr class="ours"><td><strong>SceneHarness (ours)</strong></td><td class="best">89.6</td><td class="best">94.2</td><td class="best">89.0</td><td class="best">96.8</td><td class="best">93.4</td><td>94.2</td><td>93.6</td><td>94.2</td><td class="best">90.8</td><td class="best">94.0</td><td class="best">90.0</td><td class="best">94.8</td><td class="best">86.8</td><td>96.0</td><td>88.0</td><td class="best">93.4</td></tr>
+            <tr class="section-header">
+              <td></td><td colspan="4">SCALE</td><td colspan="4">STYLIZE</td><td colspan="4">MIXED</td><td colspan="4">Average</td>
+            </tr>
+            <tr class="metric-header">
+              <th>Methods</th>
+              <th>M-IF</th><th>M-SC</th><th>M-PP</th><th>RLP</th>
+              <th>M-IF</th><th>M-SC</th><th>M-PP</th><th>RLP</th>
+              <th>M-IF</th><th>M-SC</th><th>M-PP</th><th>RLP</th>
+              <th>M-IF</th><th>M-SC</th><th>M-PP</th><th>RLP</th>
+            </tr>
+            <tr><td>Blender-MCP</td><td>66.4</td><td>91.0</td><td>79.6</td><td>82.8</td><td>64.8</td><td>96.0</td><td class="best">91.6</td><td>91.4</td><td>51.4</td><td>84.4</td><td>70.0</td><td>72.8</td><td>61.2</td><td>92.8</td><td>85.0</td><td>88.0</td></tr>
+            <tr><td>Edit-As-Act</td><td>66.0</td><td class="best">95.2</td><td>87.4</td><td class="second">91.6</td><td>75.2</td><td>93.8</td><td>86.4</td><td>87.0</td><td>43.0</td><td>78.8</td><td>66.4</td><td>51.0</td><td>66.6</td><td>90.1</td><td>80.4</td><td>80.9</td></tr>
+            <tr class="ours"><td><strong>SceneHarness (ours)</strong></td><td class="best">87.4</td><td>94.6</td><td class="best">92.8</td><td class="best">95.8</td><td class="best">83.6</td><td class="best">96.2</td><td>91.2</td><td class="best">92.8</td><td class="best">75.2</td><td class="best">89.6</td><td class="best">82.2</td><td class="best">81.2</td><td class="best">86.1</td><td class="best">94.1</td><td class="best">89.5</td><td class="best">92.7</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="figure-caption"><strong>Table 2.</strong> Performance by editing operation type on our multi-room benchmark. M-IF, M-SC, M-PP, and RLP denote multi-room instruction fidelity, semantic consistency, physical plausibility, and room localization and preservation.</p>
+    </section>
+
+    <section id="gallery">
+      <p class="section-kicker">Qualitative Results</p>
+      <h2 class="section-title">Visual Comparisons</h2>
+      <p class="lead">SceneHarness more accurately performs requested edits while keeping irrelevant objects and surrounding layouts unchanged, especially in complex multi-room instructions.</p>
+
+      <div class="figure-box">
+        <img src="assets/images/qualitative_results.png" alt="Qualitative comparisons" />
+        <p class="figure-caption"><strong>Figure 3.</strong> Qualitative comparison on representative single-room and multi-room editing instructions.</p>
+      </div>
+    </section>
+
+    <section class="footer-box">
+      <p>SceneHarness project page.</p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const carousel = document.getElementById('sceneCarousel');
+      if (!carousel) return;
+      const track = carousel.querySelector('.carousel-track');
+      const slides = carousel.querySelectorAll('.carousel-slide');
+      const prevBtn = carousel.querySelector('.carousel-btn.prev');
+      const nextBtn = carousel.querySelector('.carousel-btn.next');
+      const dots = carousel.querySelectorAll('.carousel-dot');
+      let current = 0;
+      const total = slides.length;
+
+      function goTo(index) {
+        if (index < 0) index = total - 1;
+        if (index >= total) index = 0;
+        current = index;
+        track.style.transform = 'translateX(' + (-current * 100) + '%)';
+        dots.forEach((dot, i) => dot.classList.toggle('active', i === current));
+      }
+
+      prevBtn.addEventListener('click', () => goTo(current - 1));
+      nextBtn.addEventListener('click', () => goTo(current + 1));
+      dots.forEach(dot => {
+        dot.addEventListener('click', () => goTo(parseInt(dot.dataset.index, 10)));
+      });
+
+      // Keyboard navigation
+      carousel.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') goTo(current - 1);
+        if (e.key === 'ArrowRight') goTo(current + 1);
+      });
+
+      // Touch swipe support
+      let startX = 0;
+      track.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+      track.addEventListener('touchend', (e) => {
+        const endX = e.changedTouches[0].clientX;
+        const diff = startX - endX;
+        if (Math.abs(diff) > 40) goTo(diff > 0 ? current + 1 : current - 1);
+      }, { passive: true });
+    })();
+  </script>
+</body>
+</html>
